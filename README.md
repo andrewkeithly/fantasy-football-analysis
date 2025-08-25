@@ -1,6 +1,35 @@
 # Fantasy Football Analysis
 
-A Jupyter notebook-based project for analyzing fantasy football data using Python and UV package management.
+A comprehensive fantasy football analysis project that combines historical performance data with expert rankings to provide data-driven draft insights for the 2025 season.
+
+## Features
+
+- **Multi-Source Rankings Analysis**: Combines rankings from ESPN, FantasyPros, and RTSports
+- **Historical Performance Tracking**: Analyzes 3 years of player performance data (2022-2024)
+- **Draft Strategy Recommendations**: Identifies sleepers, busts, and optimal draft timing
+- **Positional Scarcity Analysis**: Determines when to draft each position
+- **Value Metrics**: Calculates player value based on ranking vs. historical performance
+- **Bye Week Analysis**: Identifies problematic bye week clusters
+
+## Notebooks
+
+### 01-workspace-setup.ipynb
+Initial project setup and data exploration
+
+### 02-draft-analysis-2025.ipynb
+Comprehensive 2025 draft analysis including:
+- Consensus rankings from multiple expert sources
+- Historical performance trends and projections
+- Value-based player recommendations
+- Position-specific draft strategies
+- Visual insights and summary recommendations
+
+## Data Sources
+
+- **ESPN**: Top 300 player rankings with auction values
+- **FantasyPros**: Consensus expert rankings with tiers
+- **RTSports**: Player rankings with projected stats
+- **Historical Data**: 2022-2024 season performance data
 
 ## Project Structure
 
@@ -76,7 +105,74 @@ Extract ESPN Top 300 rankings:
 uv run python src/extract_espn_top_300.py
 ```
 
-### Analysis
+## Analysis Results Summary
+
+The 2025 draft analysis processed:
+- **793 total players** with consensus rankings
+- **237 players** with 2-3 years of historical data
+- **Multiple expert sources** for comprehensive coverage
+
+### Key Findings
+
+**Positional Scarcity** (most to least scarce):
+1. Defense/Special Teams (DST) - 22.2% scarcity
+2. Tight End (TE) - 20.9% scarcity  
+3. Wide Receiver (WR) - 20.2% scarcity
+4. Quarterback (QB) - 19.4% scarcity
+5. Running Back (RB) - 17.0% scarcity
+6. Kicker (K) - 11.5% scarcity
+
+**Top Projected Performers for 2025**:
+1. Lamar Jackson (QB) - 34.4 projected PPG
+2. Baker Mayfield (QB) - 31.7 projected PPG  
+3. Sam Darnold (QB) - 28.2 projected PPG
+4. Joe Burrow (QB) - 27.8 projected PPG
+5. Jahmyr Gibbs (RB) - 26.5 projected PPG
+
+**Notable Trends**:
+- **Biggest Improvers**: Sam Darnold, Baker Mayfield, Jahmyr Gibbs
+- **Concerning Declines**: Jordan Love, Trevor Lawrence, Daniel Jones
+- **Late Round Sleepers**: Raheem Mostert, Geno Smith, Brandon Aiyuk
+
+## Usage
+
+### Running the Analysis
+
+1. **Start Jupyter Lab**:
+   ```bash
+   uv run jupyter lab
+   ```
+
+2. **Open and run** `notebooks/02-draft-analysis-2025.ipynb`
+
+3. **View results** including:
+   - Consensus rankings and value metrics
+   - Historical performance analysis  
+   - Draft strategy recommendations
+   - Visual insights and charts
+
+### Data Extraction
+
+The project includes utilities to extract data from various fantasy football sources:
+
+#### RTSports PDF Extraction
+
+Extract player rankings from RTSports PDF files:
+```bash
+uv run python src/extract_rtsports.py
+```
+
+This will:
+- Extract text from `data/raw/rtsports/RTSports_2025_All.pdf`
+- Parse player rankings, positions, teams, bye weeks, and stats
+- Save the data as `data/external/rtsports/RTSports_2025_All.csv`
+
+#### ESPN Top 300 Extraction
+
+Extract ESPN Top 300 rankings:
+```bash
+uv run python src/extract_espn_top_300.py
+```
 
 1. Place your fantasy football data files in the `data/` directory
 2. Create analysis notebooks in the `notebooks/` directory
