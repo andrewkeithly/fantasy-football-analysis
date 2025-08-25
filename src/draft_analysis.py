@@ -47,6 +47,90 @@ def load_historical_data() -> Dict[str, pd.DataFrame]:
     return historical
 
 
+def standardize_team_names(team):
+    """Standardize team abbreviations across different sources."""
+    if pd.isna(team) or team == '' or team == '---':
+        return 'FA'  # Free agent/unknown
+    
+    # Convert to uppercase for consistency
+    team = str(team).upper().strip()
+    
+    # Team mapping dictionary
+    team_mapping = {
+        'JAC': 'JAX',  # Jacksonville Jaguars
+        'LV': 'LVR',   # Las Vegas Raiders
+        'LA': 'LAR',   # Los Angeles Rams (default to Rams, may need context)
+        'WAS': 'WAS',  # Washington (already correct)
+        'NO': 'NO',    # New Orleans Saints
+        'NE': 'NE',    # New England Patriots
+        'TB': 'TB',    # Tampa Bay Buccaneers
+        'SF': 'SF',    # San Francisco 49ers
+        'KC': 'KC',    # Kansas City Chiefs
+        'GB': 'GB',    # Green Bay Packers
+        'FA': 'FA',    # Free agent (normalize all variations)
+        '---': 'FA',   # Unknown team (treat as free agent)
+        'UNK': 'FA',   # Unknown team
+        'FREE': 'FA',  # Free agent
+    }
+    
+    return team_mapping.get(team, team)
+
+
+def standardize_player_names(name: str) -> str:
+    """Standardize player names across different data sources."""
+    
+    if pd.isna(name) or name == '':
+        return name
+    
+    name = str(name).strip()
+    
+    # Specific player name mappings for known duplicates
+    specific_mappings = {
+        'Cameron Ward': 'Cam Ward',
+        'Patrick Mahomes II': 'Patrick Mahomes',
+        'Patrick Mahomes Jr': 'Patrick Mahomes',
+        'Patrick Mahomes Jr.': 'Patrick Mahomes',
+    }
+    
+    # Check for specific mappings first
+    if name in specific_mappings:
+        return specific_mappings[name]
+    
+    # Common name variations to standardize
+    name_mapping = {
+        'DJ Moore': 'D.J. Moore',
+        'DK Metcalf': 'D.K. Metcalf',
+        'AJ Brown': 'A.J. Brown',
+        'CJ Stroud': 'C.J. Stroud',
+        'JK Dobbins': 'J.K. Dobbins',
+        'DJ Turner': 'D.J. Turner',
+        'TJ Hockenson': 'T.J. Hockenson',
+        'JJ McCarthy': 'J.J. McCarthy',
+        'DJ Montgomery': 'D.J. Montgomery',
+    }
+    
+    # Check common name mappings
+    if name in name_mapping:
+        return name_mapping[name]
+    
+    # Handle common suffixes
+    cleaned_name = name
+    
+    # Remove/standardize common suffixes
+    suffixes_to_remove = [' Jr.', ' Jr', ' Sr.', ' Sr', ' III', ' II', ' IV']
+    for suffix in suffixes_to_remove:
+        if cleaned_name.endswith(suffix):
+            # For Patrick Mahomes II specifically, we want to keep it as Patrick Mahomes
+            if 'Patrick Mahomes' in cleaned_name and suffix in [' Jr.', ' Jr', ' II']:
+                cleaned_name = 'Patrick Mahomes'
+                break
+            elif suffix in [' Jr.', ' Jr', ' Sr.', ' Sr', ' III', ' II', ' IV']:
+                cleaned_name = cleaned_name[:-len(suffix)].strip()
+                break
+    
+    return cleaned_name
+
+
 def clean_and_normalize_rankings(rankings_data: Dict[str, pd.DataFrame]) -> Dict[str, pd.DataFrame]:
     """Clean and normalize ranking data across sources."""
     
@@ -55,17 +139,18 @@ def clean_and_normalize_rankings(rankings_data: Dict[str, pd.DataFrame]) -> Dict
     # ESPN data
     espn = rankings_data['espn'].copy()
     espn['Source'] = 'ESPN'
-    espn['Player'] = espn['Name']
+    espn['Player'] = espn['Name'].apply(standardize_player_names)
     espn['Pos'] = espn['Position'].str.extract(r'([A-Z]+)')
+    espn['Team'] = espn['Team'].apply(standardize_team_names)
     cleaned['espn'] = espn[['Rank', 'Player', 'Pos', 'Team', 'Bye', 'Source']]
     
     # FantasyPros data
     fp = rankings_data['fantasypros'].copy()
     fp['Source'] = 'FantasyPros'
-    fp['Player'] = fp['PLAYER NAME']
+    fp['Player'] = fp['PLAYER NAME'].apply(standardize_player_names)
     fp['Rank'] = fp['RK'].astype(int)
     fp['Pos'] = fp['POS'].str.extract(r'([A-Z]+)')
-    fp['Team'] = fp['TEAM']
+    fp['Team'] = fp['TEAM'].apply(standardize_team_names)
     # Handle missing bye week values
     fp['Bye'] = pd.to_numeric(fp['BYE WEEK'], errors='coerce').fillna(0).astype(int)
     cleaned['fantasypros'] = fp[['Rank', 'Player', 'Pos', 'Team', 'Bye', 'Source']]
@@ -73,8 +158,9 @@ def clean_and_normalize_rankings(rankings_data: Dict[str, pd.DataFrame]) -> Dict
     # RTSports data
     rt = rankings_data['rtsports'].copy()
     rt['Source'] = 'RTSports'
-    rt['Player'] = rt['Name']
+    rt['Player'] = rt['Name'].apply(standardize_player_names)
     rt['Pos'] = rt['Position']
+    rt['Team'] = rt['Team'].apply(standardize_team_names)
     cleaned['rtsports'] = rt[['Rank', 'Player', 'Pos', 'Team', 'Bye_Week', 'Source']].rename(columns={'Bye_Week': 'Bye'})
     
     return cleaned
@@ -86,13 +172,38 @@ def create_consensus_rankings(cleaned_rankings: Dict[str, pd.DataFrame]) -> pd.D
     # Combine all rankings
     all_rankings = pd.concat(cleaned_rankings.values(), ignore_index=True)
     
-    # Calculate consensus rank for each player
-    consensus = all_rankings.groupby(['Player', 'Pos', 'Team']).agg({
+    # Handle duplicate players (same name, potentially different teams)
+    # For each player name, consolidate team information
+    def consolidate_player_teams(group):
+        """Choose the best team information for a player."""
+        # Priority: specific team > FA
+        teams = group['Team'].unique()
+        
+        # If only one team, use it
+        if len(teams) == 1:
+            return group
+        
+        # If multiple teams, prefer non-FA teams
+        non_fa_teams = [t for t in teams if t != 'FA']
+        if non_fa_teams:
+            # Use the most common non-FA team, or first if tied
+            preferred_team = max(non_fa_teams, key=lambda x: (group['Team'] == x).sum())
+            # Update all rows for this player to use the preferred team
+            group['Team'] = preferred_team
+        
+        return group
+    
+    # Consolidate teams for each player
+    all_rankings = all_rankings.groupby(['Player', 'Pos']).apply(consolidate_player_teams).reset_index(drop=True)
+    
+    # Calculate consensus rank for each unique player (by name and position)
+    consensus = all_rankings.groupby(['Player', 'Pos']).agg({
         'Rank': ['mean', 'std', 'count'],
+        'Team': 'first',  # Take the consolidated team
         'Bye': 'first'
     }).round(2)
     
-    consensus.columns = ['Consensus_Rank', 'Rank_Std', 'Source_Count', 'Bye']
+    consensus.columns = ['Consensus_Rank', 'Rank_Std', 'Source_Count', 'Team', 'Bye']
     consensus = consensus.reset_index()
     consensus = consensus.sort_values('Consensus_Rank')
     consensus['Final_Rank'] = range(1, len(consensus) + 1)
@@ -146,13 +257,38 @@ def calculate_draft_value_metrics(consensus_rankings: pd.DataFrame,
         how='left'
     )
     
-    # Calculate value metrics
+    # Calculate value metrics for players with historical data
     value_analysis['Points_Per_Rank'] = value_analysis['Avg_PPG'] / value_analysis['Consensus_Rank']
     value_analysis['Consistency_Score'] = 100 - (value_analysis['PPG_Std'] / value_analysis['Avg_PPG'] * 100)
-    value_analysis['Value_Score'] = (
-        value_analysis['Points_Per_Rank'] * 0.6 + 
-        value_analysis['Consistency_Score'] * 0.4
-    ).fillna(0)
+    
+    # Enhanced Value Score calculation
+    def calculate_enhanced_value_score(row):
+        if pd.isna(row['Avg_PPG']):  # No historical data
+            # For players without history, use position-adjusted ranking
+            pos_players = value_analysis[value_analysis['Pos'] == row['Pos']]
+            pos_rank = (row['Final_Rank'] - pos_players['Final_Rank'].min() + 1)
+            pos_total = len(pos_players)
+            
+            # Position-based baseline score (higher for better relative position ranking)
+            position_baseline = max(0, 10 - (pos_rank / pos_total * 10))
+            
+            # Bonus for top overall picks regardless of position
+            if row['Final_Rank'] <= 50:
+                overall_bonus = max(0, 5 - (row['Final_Rank'] / 50 * 5))
+            else:
+                overall_bonus = 0
+                
+            return position_baseline + overall_bonus
+        else:
+            # Historical data available - use original calculation
+            return (row['Points_Per_Rank'] * 0.6 + row['Consistency_Score'] * 0.4)
+    
+    value_analysis['Value_Score'] = value_analysis.apply(calculate_enhanced_value_score, axis=1)
+    
+    # Add data quality indicator
+    value_analysis['Data_Source'] = value_analysis['Avg_PPG'].apply(
+        lambda x: 'Historical' if pd.notna(x) else 'Projected'
+    )
     
     return value_analysis
 
@@ -204,16 +340,26 @@ def identify_sleepers_and_busts(value_analysis: pd.DataFrame,
 def analyze_bye_week_impact(consensus_rankings: pd.DataFrame) -> pd.DataFrame:
     """Analyze bye week clustering and impact."""
     
-    bye_analysis = consensus_rankings.groupby(['Bye', 'Pos']).agg({
+    # Create a copy to avoid modifying the original
+    data = consensus_rankings.copy()
+    
+    # Standardize bye week values to handle mixed int/string types
+    data['Bye_Clean'] = pd.to_numeric(data['Bye'], errors='coerce')
+    
+    # Filter out invalid bye weeks (NaN, 0, negative values)
+    data = data[(data['Bye_Clean'].notna()) & (data['Bye_Clean'] > 0)]
+    
+    bye_analysis = data.groupby(['Bye_Clean', 'Pos']).agg({
         'Player': 'count',
         'Consensus_Rank': 'mean'
     }).round(2)
     
     bye_analysis.columns = ['Player_Count', 'Avg_Rank']
     bye_analysis = bye_analysis.reset_index()
+    bye_analysis = bye_analysis.rename(columns={'Bye_Clean': 'Bye'})
     
     # Calculate bye week clustering score
-    total_players_by_pos = consensus_rankings.groupby('Pos')['Player'].count()
+    total_players_by_pos = data.groupby('Pos')['Player'].count()
     
     for pos in total_players_by_pos.index:
         pos_total = total_players_by_pos[pos]
@@ -393,12 +539,12 @@ def export_all_analysis_results(consensus_rankings: pd.DataFrame,
 
 def create_draft_board_export(consensus_rankings: pd.DataFrame, 
                              value_analysis: pd.DataFrame,
-                             output_dir: str = "../data/processed") -> None:
+                             output_dir: str = "../data/processed") -> pd.DataFrame:
     """Create a comprehensive draft board export for easy reference."""
     
-    # Merge consensus with value data
+    # Merge consensus with value data (including enhanced data)
     draft_board = consensus_rankings.merge(
-        value_analysis[['Player', 'Avg_PPG', 'Consistency_Score', 'Value_Score']], 
+        value_analysis[['Player', 'Avg_PPG', 'Consistency_Score', 'Value_Score', 'Data_Source']], 
         on='Player', 
         how='left'
     )
@@ -415,11 +561,30 @@ def create_draft_board_export(consensus_rankings: pd.DataFrame,
     
     draft_board['Position_Tier'] = draft_board['Player'].map(position_tiers)
     
+    # Create draft notes for players without historical data
+    def create_draft_notes(row):
+        if row['Data_Source'] == 'Projected':
+            if row['Final_Rank'] <= 50:
+                return 'High-ranked prospect - limited history'
+            elif row['Final_Rank'] <= 150:
+                return 'Mid-round prospect - limited history'
+            else:
+                return 'Late-round prospect - limited history'
+        else:
+            if row['Value_Score'] > 20:
+                return 'Strong historical performer'
+            elif row['Value_Score'] > 10:
+                return 'Solid historical value'
+            else:
+                return 'Below-average historical value'
+    
+    draft_board['Draft_Notes'] = draft_board.apply(create_draft_notes, axis=1)
+    
     # Sort by rank and select relevant columns
     draft_board = draft_board.sort_values('Final_Rank')[
         ['Final_Rank', 'Player', 'Pos', 'Team', 'Bye', 'Position_Tier', 
          'Consensus_Rank', 'Rank_Std', 'Source_Count', 'Avg_PPG', 
-         'Consistency_Score', 'Value_Score']
+         'Consistency_Score', 'Value_Score', 'Data_Source', 'Draft_Notes']
     ].round(2)
     
     timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')

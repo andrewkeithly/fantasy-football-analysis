@@ -44,6 +44,17 @@ fantasy-football-analysis/
 └── README.md         # This file
 ```
 
+## Data Quality & Standardization
+
+The analysis includes robust data cleaning and standardization to ensure accurate cross-source player matching:
+
+- **Team Standardization**: Resolves team abbreviation inconsistencies (JAC→JAX, LV→LVR, etc.)
+- **Player Name Normalization**: Standardizes player names across different sources
+- **Duplicate Resolution**: Intelligently handles players appearing with multiple teams
+- **Multi-Position Players**: Properly handles players listed in multiple positions
+
+This ensures reliable consensus rankings and eliminates data quality issues that could affect draft recommendations.
+
 ## Setup
 
 This project uses [UV](https://docs.astral.sh/uv/) for Python version and dependency management.
