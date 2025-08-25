@@ -53,9 +53,40 @@ uv run jupyter notebook
 
 ## Usage
 
+### Data Extraction
+
+The project includes utilities to extract data from various fantasy football sources:
+
+#### RTSports PDF Extraction
+
+Extract player rankings from RTSports PDF files:
+```bash
+uv run python src/extract_rtsports.py
+```
+
+This will:
+- Extract text from `data/raw/rtsports/RTSports_2025_All.pdf`
+- Parse player rankings, positions, teams, bye weeks, and stats
+- Save the data as `data/external/rtsports/RTSports_2025_All.csv`
+
+#### ESPN Top 300 Extraction
+
+Extract ESPN Top 300 rankings:
+```bash
+uv run python src/extract_espn_top_300.py
+```
+
+### Analysis
+
 1. Place your fantasy football data files in the `data/` directory
 2. Create analysis notebooks in the `notebooks/` directory
 3. Use the `src/` directory for reusable Python modules
+
+## Data Sources
+
+- **ESPN**: Top 300 player rankings
+- **RTSports**: Comprehensive player rankings with projections
+- **FantasyPros**: Draft rankings and consensus data
 
 ## Development
 

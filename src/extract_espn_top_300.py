@@ -2,7 +2,7 @@ import re
 import pandas as pd
 
 # Read the file
-with open('./data/external/espn/NFL25_CS_PPR300.txt') as f:
+with open('./data/raw/espn/NFL25_CS_PPR300.txt') as f:
     text = f.read()
 
 # Regex pattern for each player entry
