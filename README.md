@@ -134,6 +134,33 @@ The 2025 draft analysis processed:
 - **Concerning Declines**: Jordan Love, Trevor Lawrence, Daniel Jones
 - **Late Round Sleepers**: Raheem Mostert, Geno Smith, Brandon Aiyuk
 
+## Exported Analysis Files
+
+The analysis automatically exports results to `data/processed/` including:
+
+### Core Analysis Files
+- **`consensus_rankings_2025_[timestamp].csv`** - Combined rankings from all sources
+- **`value_analysis_2025_[timestamp].csv`** - Player value metrics and scores
+- **`historical_trends_2025_[timestamp].csv`** - 3-year performance trends
+- **`projections_2025_[timestamp].csv`** - 2025 performance projections
+- **`positional_scarcity_2025_[timestamp].csv`** - Position depth analysis
+- **`bye_week_analysis_2025_[timestamp].csv`** - Bye week clustering data
+
+### Target Lists
+- **`sleepers_2025_[timestamp].csv`** - Potential sleeper picks
+- **`busts_2025_[timestamp].csv`** - Players to avoid
+- **`draft_board_2025_[timestamp].csv`** - Complete draft board with tiers
+
+### Position-Specific Files
+- **`top_30_QB_rankings_2025.csv`** - Top quarterbacks
+- **`top_30_RB_rankings_2025.csv`** - Top running backs  
+- **`top_30_WR_rankings_2025.csv`** - Top wide receivers
+- **`top_30_TE_rankings_2025.csv`** - Top tight ends
+- **`top_100_consensus_2025.csv`** - Overall top 100 players
+
+### Summary
+- **`export_summary_2025_[timestamp].csv`** - Metadata about all exported files
+
 ## Usage
 
 ### Running the Analysis

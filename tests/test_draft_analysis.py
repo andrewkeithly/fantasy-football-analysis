@@ -20,7 +20,9 @@ from draft_analysis import (
     create_consensus_rankings,
     analyze_historical_performance,
     calculate_draft_value_metrics,
-    create_position_scarcity_analysis
+    create_position_scarcity_analysis,
+    export_analysis_to_csv,
+    export_all_analysis_results
 )
 
 
@@ -227,6 +229,31 @@ class TestIntegration:
             
         except Exception as e:
             pytest.fail(f"Full analysis pipeline failed: {str(e)}")
+
+
+class TestExportFunctions:
+    """Test export functionality."""
+    
+    def test_export_analysis_to_csv(self, tmp_path):
+        """Test that export function works correctly."""
+        # Create sample data
+        test_df = pd.DataFrame({
+            'Player': ['Test Player 1', 'Test Player 2'],
+            'Position': ['RB', 'WR'],
+            'Rank': [1, 2]
+        })
+        
+        # Test export
+        file_path = tmp_path / "test_export.csv"
+        export_analysis_to_csv(test_df, str(file_path), "Test Export")
+        
+        # Verify file was created and content is correct
+        assert file_path.exists()
+        
+        loaded_df = pd.read_csv(file_path)
+        assert len(loaded_df) == 2
+        assert list(loaded_df.columns) == ['Player', 'Position', 'Rank']
+        assert loaded_df.iloc[0]['Player'] == 'Test Player 1'
 
 
 if __name__ == "__main__":

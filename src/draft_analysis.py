@@ -11,6 +11,8 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 from typing import Dict, List, Tuple, Optional
 import warnings
+import os
+from datetime import datetime
 
 warnings.filterwarnings('ignore')
 
@@ -313,3 +315,116 @@ def create_position_scarcity_analysis(consensus_rankings: pd.DataFrame) -> pd.Da
         })
     
     return pd.DataFrame(position_analysis)
+
+
+def export_analysis_to_csv(df: pd.DataFrame, file_path: str, description: str = "") -> None:
+    """Export a DataFrame to CSV with optional description."""
+    
+    # Ensure the directory exists
+    os.makedirs(os.path.dirname(file_path), exist_ok=True)
+    
+    # Export the DataFrame
+    df.to_csv(file_path, index=False)
+    
+    # Print confirmation
+    timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    print(f"✅ {description} exported to: {file_path}")
+    print(f"   📊 {len(df)} rows, {len(df.columns)} columns")
+    print(f"   🕒 Exported at: {timestamp}")
+
+
+def export_all_analysis_results(consensus_rankings: pd.DataFrame,
+                               value_analysis: pd.DataFrame,
+                               historical_trends: pd.DataFrame,
+                               sleepers_df: pd.DataFrame,
+                               busts_df: pd.DataFrame,
+                               scarcity_analysis: pd.DataFrame,
+                               projections_df: pd.DataFrame,
+                               bye_analysis: pd.DataFrame,
+                               output_dir: str = "../data/processed") -> None:
+    """Export all analysis results to CSV files."""
+    
+    timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+    
+    # Define export mappings
+    exports = [
+        (consensus_rankings, f"{output_dir}/consensus_rankings_2025_{timestamp}.csv", "Consensus Rankings"),
+        (value_analysis, f"{output_dir}/value_analysis_2025_{timestamp}.csv", "Value Analysis"),
+        (historical_trends, f"{output_dir}/historical_trends_2025_{timestamp}.csv", "Historical Performance Trends"),
+        (scarcity_analysis, f"{output_dir}/positional_scarcity_2025_{timestamp}.csv", "Positional Scarcity Analysis"),
+        (projections_df, f"{output_dir}/projections_2025_{timestamp}.csv", "2025 Performance Projections"),
+        (bye_analysis, f"{output_dir}/bye_week_analysis_2025_{timestamp}.csv", "Bye Week Analysis")
+    ]
+    
+    # Add sleepers and busts if they exist
+    if not sleepers_df.empty:
+        exports.append((sleepers_df, f"{output_dir}/sleepers_2025_{timestamp}.csv", "Potential Sleepers"))
+    
+    if not busts_df.empty:
+        exports.append((busts_df, f"{output_dir}/busts_2025_{timestamp}.csv", "Potential Busts"))
+    
+    print(f"\n🚀 Exporting all analysis results...")
+    print(f"📁 Output directory: {output_dir}")
+    print(f"🏷️ Timestamp: {timestamp}")
+    print("=" * 50)
+    
+    # Export all files
+    for df, file_path, description in exports:
+        export_analysis_to_csv(df, file_path, description)
+    
+    print("=" * 50)
+    print(f"✅ Export complete! {len(exports)} files exported.")
+    
+    # Create a summary file
+    summary_data = []
+    for df, file_path, description in exports:
+        summary_data.append({
+            'Description': description,
+            'Filename': os.path.basename(file_path),
+            'Rows': len(df),
+            'Columns': len(df.columns),
+            'Export_Time': timestamp
+        })
+    
+    summary_df = pd.DataFrame(summary_data)
+    summary_path = f"{output_dir}/export_summary_2025_{timestamp}.csv"
+    export_analysis_to_csv(summary_df, summary_path, "Export Summary")
+
+
+def create_draft_board_export(consensus_rankings: pd.DataFrame, 
+                             value_analysis: pd.DataFrame,
+                             output_dir: str = "../data/processed") -> None:
+    """Create a comprehensive draft board export for easy reference."""
+    
+    # Merge consensus with value data
+    draft_board = consensus_rankings.merge(
+        value_analysis[['Player', 'Avg_PPG', 'Consistency_Score', 'Value_Score']], 
+        on='Player', 
+        how='left'
+    )
+    
+    # Add tier information
+    position_tiers = {}
+    for pos in draft_board['Pos'].unique():
+        pos_players = draft_board[draft_board['Pos'] == pos].head(20)
+        tier = 1
+        for i, (_, player) in enumerate(pos_players.iterrows()):
+            if i > 0 and player['Final_Rank'] - pos_players.iloc[i-1]['Final_Rank'] > 5:
+                tier += 1
+            position_tiers[player['Player']] = tier
+    
+    draft_board['Position_Tier'] = draft_board['Player'].map(position_tiers)
+    
+    # Sort by rank and select relevant columns
+    draft_board = draft_board.sort_values('Final_Rank')[
+        ['Final_Rank', 'Player', 'Pos', 'Team', 'Bye', 'Position_Tier', 
+         'Consensus_Rank', 'Rank_Std', 'Source_Count', 'Avg_PPG', 
+         'Consistency_Score', 'Value_Score']
+    ].round(2)
+    
+    timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+    file_path = f"{output_dir}/draft_board_2025_{timestamp}.csv"
+    
+    export_analysis_to_csv(draft_board, file_path, "Draft Board (All Players)")
+    
+    return draft_board
